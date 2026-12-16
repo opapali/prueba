@@ -1,0 +1,2 @@
+# LF dentro del repositorio, CRLF al hacer checkout (máquinas Windows).
+* text=auto eol=crlf
