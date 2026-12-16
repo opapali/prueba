@@ -33,11 +33,11 @@ Log de ejemplo generado en ejemplo.log (307 líneas)
 ## Analizar un log
 
 ```
-python analizador_logs.py [ruta] [--umbral N] [--ventana SEGUNDOS]
+python analizador_logs.py [ruta] [--umbral N] [--ventana SEGUNDOS] [--json]
 ```
 
 ```
-usage: analizador_logs.py [-h] [--umbral UMBRAL] [--ventana VENTANA] [ruta]
+usage: analizador_logs.py [-h] [--umbral UMBRAL] [--ventana VENTANA] [--json] [ruta]
 
 Analiza un log Apache Common Log.
 
@@ -48,6 +48,7 @@ options:
   -h, --help         show this help message and exit
   --umbral UMBRAL    peticiones por IP a superar en la ventana (def.: 30)
   --ventana VENTANA  tamaño de la ventana en segundos (def.: 60)
+  --json             imprime el informe en JSON en vez de texto
 ```
 
 | Argumento | Por defecto | Descripción |
@@ -55,6 +56,7 @@ options:
 | `ruta` | `ejemplo.log` | Archivo de log a analizar (posicional). |
 | `--umbral` | `30` | Peticiones por IP que hay que **superar** en la ventana. Debe ser ≥ 1. |
 | `--ventana` | `60` | Tamaño de la ventana deslizante, en segundos. Acepta decimales. Debe ser > 0. |
+| `--json` | apagado | Emite el informe como JSON en stdout, en vez del texto. |
 
 Ambas opciones se aplican **por IP**: se toman las marcas de tiempo de cada IP
 ordenadas y se recorre con una ventana deslizante de dos punteros. Una IP se
@@ -146,6 +148,64 @@ opcionales; se aceptan las dos formas):
 La ventana de ráfagas y los extremos que imprime el informe trabajan con la
 resolución completa del `datetime`: los extremos se muestran como `HH:MM:SS.mmm`.
 
+### Salida en JSON
+
+`--json` emite los mismos datos que el informe de texto, serializados y con stdout
+limpio, para poder encadenarlos con `jq` u otro lector:
+
+```
+python analizador_logs.py ejemplo.log --json
+{
+  "archivo": "ejemplo.log",
+  "umbral": 30,
+  "ventana_s": 60,
+  "lineas": {
+    "totales": 307,
+    "validas": 296,
+    "malformadas": 11
+  },
+  "codigos_estado": {
+    "200": 124,
+    "301": 38,
+    "304": 40,
+    "404": 42,
+    "500": 52
+  },
+  "top_ips": [
+    {"ip": "203.0.113.99", "peticiones": 45},
+    {"ip": "10.0.0.42", "peticiones": 34}
+  ],
+  "top_rutas": [
+    {"ruta": "/api/data", "peticiones": 116}
+  ],
+  "rafagas": [
+    {
+      "ip": "203.0.113.99",
+      "peticiones": 45,
+      "ventana_s": 30.8,
+      "inicio": "2026-12-16T12:00:00.000+01:00",
+      "fin": "2026-12-16T12:00:30.800+01:00"
+    }
+  ]
+}
+```
+
+`top_ips` y `top_rutas` salen truncados a 5 elementos en el JSON igual que en el
+texto, pero como objetos. Las claves de `codigos_estado` son texto porque JSON no
+admite claves numéricas (`200` acaba siendo `"200"`). Las horas de `inicio` y `fin`
+son ISO 8601 con offset y **siempre** con milisegundos, también cuando la fracción es
+cero, para que un mismo lector no reciba dos formatos de hora distintos.
+
+El uso pensado es el encadenado:
+
+```
+python analizador_logs.py ejemplo.log --json --umbral 25 --ventana 45 | jq -r '.rafagas[] | .ip'
+203.0.113.99
+198.51.100.7
+```
+
+`--json` y el informe de texto son excluyentes: un formato por ejecución.
+
 ## Tests
 
 Los tests usan `unittest` de la librería estándar (pytest no está instalado):
@@ -154,10 +214,11 @@ Los tests usan `unittest` de la librería estándar (pytest no está instalado):
 python -m unittest discover -v
 ```
 
-35 tests: parseo del Common Log (con y sin milisegundos), marcas de tiempo del
+39 tests: parseo del Common Log (con y sin milisegundos), marcas de tiempo del
 generador, conteos y rankings, detección de ráfagas con ventana deslizante y umbral
 estricto, precisión subsegundo en la ventana, umbral y ventana parametrizables, CLI
-(`--help`, ruta por defecto, opciones, valores inválidos) e informe.
+(`--help`, ruta por defecto, opciones, valores inválidos, `--json`), el informe de
+texto y la serialización del informe a JSON.
 
 ## Repositorio
 

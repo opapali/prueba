@@ -5,6 +5,7 @@ Ejecución:
 """
 import contextlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ from analizador_logs import (
     FORMATO_FECHA,
     UMBRAL,
     VENTANA_S,
+    a_json,
     analizar,
     detectar_rafagas,
     formatear,
@@ -225,6 +227,14 @@ class TestCLI(unittest.TestCase):
         )
         self.assertIn("Ráfagas (>30 peticiones en 7.5 s):", texto)
 
+    def test_salida_json_por_opcion(self):
+        codigo, texto, _ = self.ejecutar(["analizador_logs.py", self.ruta, "--json"])
+        self.assertEqual(codigo, 0)
+        # stdout lleva solo el JSON: si hubiera texto del informe, esto petaría.
+        datos = json.loads(texto)
+        self.assertEqual(datos["archivo"], self.ruta)
+        self.assertNotIn("=== Analizador", texto)
+
     def test_ayuda(self):
         with self.assertRaises(SystemExit):
             self.ejecutar(["analizador_logs.py", "--help"])
@@ -248,6 +258,33 @@ class TestInforme(unittest.TestCase):
         # La ráfaga grande va de la primera a la última petición: 44 intervalos
         # de 0,7 s desde las 12:00:00.000.
         self.assertIn("[12:00:00.000 - 12:00:30.800]", informe)
+
+
+class TestJson(unittest.TestCase):
+    def setUp(self):
+        self.datos = json.loads(a_json(analizar(generar_lineas(semilla=42)), "ejemplo.log"))
+
+    def test_lleva_las_ocho_claves_del_informe(self):
+        self.assertEqual(
+            sorted(self.datos),
+            ["archivo", "codigos_estado", "lineas", "rafagas", "top_ips",
+             "top_rutas", "umbral", "ventana_s"],
+        )
+        self.assertEqual(self.datos["archivo"], "ejemplo.log")
+        self.assertEqual(self.datos["lineas"]["totales"], 307)
+
+    def test_los_codigos_de_estado_tienen_clave_de_texto(self):
+        # JSON no admite claves numéricas: 200 acaba siendo "200".
+        self.assertEqual(self.datos["codigos_estado"]["200"], 124)
+
+    def test_los_extremos_de_rafaga_son_iso_con_milisegundos(self):
+        # Los dos extremos llevan .mmm, también cuando la fracción es 0:
+        # sin timespec, jq se encontraría dos formatos de hora distintos.
+        rafaga = self.datos["rafagas"][0]
+        self.assertEqual(rafaga["ip"], "203.0.113.99")
+        self.assertEqual(rafaga["peticiones"], 45)
+        self.assertEqual(rafaga["inicio"], "2026-12-16T12:00:00.000+01:00")
+        self.assertEqual(rafaga["fin"], "2026-12-16T12:00:30.800+01:00")
 
 
 if __name__ == "__main__":

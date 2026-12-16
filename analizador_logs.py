@@ -1,10 +1,11 @@
 """Analiza un log en formato Apache Common Log e imprime un informe por consola.
 
 Uso:
-    python analizador_logs.py [ruta] [--umbral N] [--ventana SEGUNDOS]
+    python analizador_logs.py [ruta] [--umbral N] [--ventana SEGUNDOS] [--json]
                               # por defecto: ejemplo.log, umbral 30, ventana 60 s
 """
 import argparse
+import json
 import re
 import sys
 from collections import Counter, defaultdict
@@ -143,6 +144,37 @@ def formatear(reporte):
     return "\n".join(lineas)
 
 
+def a_json(reporte, archivo):
+    """El mismo informe que formatear(), serializable para jq o cualquier lector.
+
+    Las horas salen en ISO 8601 con milisegundos, también cuando la fracción es
+    cero: sin timespec fijo, un lector se encontraría dos formatos de hora.
+    """
+    return json.dumps({
+        "archivo": archivo,
+        "umbral": reporte["umbral"],
+        "ventana_s": reporte["ventana_s"],
+        "lineas": {
+            "totales": reporte["total"],
+            "validas": reporte["validas"],
+            "malformadas": reporte["malformadas"],
+        },
+        "codigos_estado": {
+            str(estado): veces
+            for estado, veces in sorted(reporte["por_estado"].items())
+        },
+        "top_ips": [{"ip": ip, "peticiones": veces} for ip, veces in reporte["top_ips"]],
+        "top_rutas": [{"ruta": ruta, "peticiones": veces} for ruta, veces in reporte["top_rutas"]],
+        "rafagas": [{
+            "ip": rafaga["ip"],
+            "peticiones": rafaga["peticiones"],
+            "ventana_s": rafaga["ventana_s"],
+            "inicio": rafaga["inicio"].isoformat(timespec="milliseconds"),
+            "fin": rafaga["fin"].isoformat(timespec="milliseconds"),
+        } for rafaga in reporte["rafagas"]],
+    }, ensure_ascii=False, indent=2)
+
+
 def analizar_archivo(ruta, umbral=UMBRAL, ventana=VENTANA_S):
     with open(ruta, encoding="utf-8") as archivo:
         return analizar(archivo.read().splitlines(), umbral, ventana)
@@ -157,12 +189,18 @@ def main(argv):
                         help="peticiones por IP a superar en la ventana (def.: %(default)s)")
     parser.add_argument("--ventana", type=float, default=VENTANA_S,
                         help="tamaño de la ventana en segundos (def.: %(default)s)")
+    parser.add_argument("--json", action="store_true", dest="salida_json",
+                        help="imprime el informe en JSON en vez de texto")
     args = parser.parse_args(argv[1:])
     if args.umbral < 1:
         parser.error("--umbral debe ser >= 1")
     if args.ventana <= 0:
         parser.error("--ventana debe ser > 0")
-    print(formatear(analizar_archivo(args.ruta, args.umbral, args.ventana)))
+    reporte = analizar_archivo(args.ruta, args.umbral, args.ventana)
+    if args.salida_json:
+        print(a_json(reporte, args.ruta))
+    else:
+        print(formatear(reporte))
     return 0
 
 
