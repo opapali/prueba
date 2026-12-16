@@ -204,6 +204,10 @@ python analizador_logs.py ejemplo.log --json --umbral 25 --ventana 45 | jq -r '.
 198.51.100.7
 ```
 
+En `cmd.exe` el filtro va entre comillas dobles (`jq -r ".rafagas[] | .ip"`): el shell
+solo protege el `|` entre dobles y con comillas simples lo parte él. En PowerShell
+valen las comillas simples tal cual.
+
 `--json` y el informe de texto son excluyentes: un formato por ejecución.
 
 ## Tests
