@@ -158,3 +158,16 @@ python -m unittest discover -v
 generador, conteos y rankings, detección de ráfagas con ventana deslizante y umbral
 estricto, precisión subsegundo en la ventana, umbral y ventana parametrizables, CLI
 (`--help`, ruta por defecto, opciones, valores inválidos) e informe.
+
+## Repositorio
+
+Remoto `origin`: <https://github.com/opapali/prueba>
+
+```
+git clone https://github.com/opapali/prueba
+cd prueba
+python generar_log.py ejemplo.log
+python analizador_logs.py ejemplo.log
+```
+
+La rama de trabajo es `main`, que sigue a `origin/main`.
