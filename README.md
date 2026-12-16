@@ -1,0 +1,153 @@
+# Analizador de logs
+
+Utilidades Python (stdlib only, sin dependencias) para generar un log de ejemplo en
+formato Apache Common Log y analizarlo.
+
+```
+generar_log.py      generador del log de ejemplo
+analizador_logs.py  analizador: estadísticas y detección de ráfagas
+test_generar_log.py tests del generador
+test_analizador.py  tests del analizador
+ejemplo.log         log de ejemplo ya generado (307 líneas)
+```
+
+Requisitos: Python 3.11 o superior. No hay que instalar nada.
+
+## Generar el log de ejemplo
+
+```
+python generar_log.py [destino]
+```
+
+`destino` por defecto es `ejemplo.log`. Con semilla 42 genera 307 líneas: 220
+peticiones de tráfico normal entre las 09:00 y las 15:59, dos ráfagas y 12 líneas
+intercaladas (11 malformadas y 1 bien formada a propósito).
+
+```
+python generar_log.py ejemplo.log
+Log de ejemplo generado en ejemplo.log (307 líneas)
+```
+
+## Analizar un log
+
+```
+python analizador_logs.py [ruta] [--umbral N] [--ventana SEGUNDOS]
+```
+
+```
+usage: analizador_logs.py [-h] [--umbral UMBRAL] [--ventana VENTANA] [ruta]
+
+Analiza un log Apache Common Log.
+
+positional arguments:
+  ruta
+
+options:
+  -h, --help         show this help message and exit
+  --umbral UMBRAL    peticiones por IP a superar en la ventana (def.: 30)
+  --ventana VENTANA  tamaño de la ventana en segundos (def.: 60)
+```
+
+| Argumento | Por defecto | Descripción |
+|---|---|---|
+| `ruta` | `ejemplo.log` | Archivo de log a analizar (posicional). |
+| `--umbral` | `30` | Peticiones por IP que hay que **superar** en la ventana. Debe ser ≥ 1. |
+| `--ventana` | `60` | Tamaño de la ventana deslizante, en segundos. Acepta decimales. Debe ser > 0. |
+
+Ambas opciones se aplican **por IP**: se toman las marcas de tiempo de cada IP
+ordenadas y se recorre con una ventana deslizante de dos punteros. Una IP se
+reporta como ráfaga si en alguna ventana de `--ventana` segundos acumula **más de**
+`--umbral` peticiones (umbral estricto: 30 peticiones exactas no cuentan).
+
+Valores inválidos terminan con código de salida 2:
+
+```
+python analizador_logs.py ejemplo.log --umbral 0
+usage: analizador_logs.py [-h] [--umbral UMBRAL] [--ventana VENTANA] [ruta]
+analizador_logs.py: error: --umbral debe ser >= 1
+```
+
+### Ejemplos
+
+Configuración por defecto (`>30` en `60 s`): solo la ráfaga grande.
+
+```
+python analizador_logs.py ejemplo.log
+[...]
+Ráfagas (>30 peticiones en 60 s):
+  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
+```
+
+Bajando el umbral a 25, la segunda ráfaga (30 peticiones en 50 s) también entra:
+
+```
+python analizador_logs.py ejemplo.log --umbral 25 --ventana 45
+[...]
+Ráfagas (>25 peticiones en 45 s):
+  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
+  198.51.100.7     28 peticiones en 45.0 s [13:30:00 - 13:30:45]
+```
+
+Acortando la ventana a 7.5 s el pico por ventana cae por debajo del umbral:
+
+```
+python analizador_logs.py ejemplo.log --ventana 7.5
+[...]
+Ráfagas (>30 peticiones en 7.5 s):
+  ninguna
+```
+
+El encabezado de la sección de ráfagas refleja siempre los valores en uso, no los
+por defecto.
+
+### Informe completo
+
+```
+=== Analizador de logs ===
+Líneas totales:      307
+Líneas válidas:      296
+Líneas malformadas:  11
+
+Códigos de estado:
+  200  124
+  301  38
+  304  40
+  404  42
+  500  52
+
+Top 5 IPs:
+  203.0.113.99     45
+  10.0.0.42        34
+  192.168.1.23     31
+  192.168.1.10     31
+  198.51.100.7     30
+
+Top 5 rutas:
+  /api/data                116
+  /images/logo.png         33
+  /about.html              33
+  /producto/1              29
+  /css/estilo.css          25
+
+Ráfagas (>30 peticiones en 60 s):
+  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
+```
+
+Una línea es válida si coincide con el patrón Common Log y su marca de tiempo se
+parsea con `%d/%b/%Y:%H:%M:%S %z`:
+
+```
+IP - - [16/Dec/2026:12:00:30 +0100] "GET /api/data HTTP/1.1" 200 312
+```
+
+## Tests
+
+Los tests usan `unittest` de la librería estándar (pytest no está instalado):
+
+```
+python -m unittest discover -v
+```
+
+29 tests: parseo del Common Log, conteos y rankings, detección de ráfagas con
+ventana deslizante y umbral estricto, umbral y ventana parametrizables, CLI
+(`--help`, ruta por defecto, opciones, valores inválidos) e informe.
