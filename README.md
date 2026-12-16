@@ -9,6 +9,7 @@ analizador_logs.py  analizador: estadísticas y detección de ráfagas
 generar_informe.py  página HTML con el log y el informe
 test_generar_log.py tests del generador
 test_analizador.py  tests del analizador
+test_generar_informe.py tests de la página
 ejemplo.log         log de ejemplo ya generado (307 líneas)
 ```
 
@@ -230,12 +231,13 @@ python generar_informe.py [log] [destino]
 
 ```
 python generar_informe.py
-informe.html escrito (59436 caracteres)
+informe.html escrito (59362 caracteres)
 ```
 
 La salida es un fragmento autocontenido (CSS embebido, sin webfonts ni scripts) que
-se sirve desde cualquier sitio. El resumen de la cabecera y el párrafo final están
-escritos para el log de ejemplo con la semilla 42.
+se sirve desde cualquier sitio. Ningún dato del texto está hardcodeado: el resumen
+de la cabecera y el párrafo final se derivan del reporte, así que con otro log
+cambia lo que cambia el informe.
 
 ## Tests
 
@@ -245,13 +247,15 @@ Los tests usan `unittest` de la librería estándar (pytest no está instalado):
 python -m unittest discover -v
 ```
 
-41 tests: parseo del Common Log (con y sin milisegundos, y la única línea bien
+46 tests: parseo del Common Log (con y sin milisegundos, y la única línea bien
 formada de `MALFORMADAS` comprobada campo a campo), marcas de tiempo del
 generador, conteos y rankings (307 totales, 296 válidas y 11 malformadas en el log
 de ejemplo), detección de ráfagas con ventana deslizante y umbral
 estricto, precisión subsegundo en la ventana, umbral y ventana parametrizables, CLI
 (`--help`, ruta por defecto, opciones, valores inválidos, `--json`), el informe de
-texto y la serialización del informe a JSON.
+texto y la serialización del informe a JSON, y la página HTML (un `<li>` por línea,
+marcado de malformadas y ráfaga, mismo informe que la CLI, log sin ráfagas y
+escritura del destino).
 
 ## Repositorio
 

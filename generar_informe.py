@@ -5,7 +5,8 @@ Uso:
 
 El informe no se copia a mano: la página llama a las mismas funciones que usa la
 CLI (`formatear`, `a_json`), así que los dos paneles y la terminal salen del mismo
-sitio. El párrafo final describe el log de ejemplo (semilla 42).
+sitio. El texto de la página se deriva del reporte, no de constantes: con cualquier
+log cambia lo que cambia el informe.
 """
 import html
 import sys
@@ -226,18 +227,38 @@ def construir_html(log):
     nombre = html.escape(ruta.name)
     informe_texto = html.escape(formatear(reporte))
     informe_json = html.escape(a_json(reporte, str(ruta)))
-    rafaga = reporte["rafagas"][0]
     malformadas = reporte["malformadas"]
     totales = reporte["total"]
     validas = reporte["validas"]
+
+    if reporte["rafagas"]:
+        rafaga = reporte["rafagas"][0]
+        resumen = (
+            f"{totales} líneas: {validas} válidas, {malformadas} malformadas y una "
+            f"ráfaga por encima del umbral: {rafaga['peticiones']} peticiones de "
+            f"{html.escape(rafaga['ip'])} entre las {_hora(rafaga['inicio'])} y las "
+            f"{_hora(rafaga['fin'])}."
+        )
+    else:
+        resumen = (
+            f"{totales} líneas: {validas} válidas, {malformadas} malformadas y "
+            f"ninguna IP por encima del umbral."
+        )
+
+    por_ip = {rafaga["ip"] for rafaga in reporte["rafagas"]}
+    sin_rafaga = [(ip, veces) for ip, veces in reporte["top_ips"] if ip not in por_ip]
+    if sin_rafaga:
+        listado = ", ".join(f"{html.escape(ip)} ({veces})" for ip, veces in sin_rafaga)
+        nota_ips = (f" Del top de IPs, {listado} no superan el umbral en una ventana "
+                    f"de {reporte['ventana_s']:g} s.")
+    else:
+        nota_ips = ""
 
     return f"""<style>{CSS}</style>
 <div class="envoltura">
   <header class="cabecera">
     <h1>{nombre} &middot; analizador de logs</h1>
-    <p>{totales} líneas generadas con la semilla 42: {validas} válidas, {malformadas}
-    malformadas y una ráfaga por encima del umbral: {rafaga["peticiones"]} peticiones de
-    {html.escape(rafaga["ip"])} entre las {_hora(rafaga["inicio"])} y las {_hora(rafaga["fin"])}.</p>
+    <p>{resumen}</p>
     <div class="leyenda">
       <span class="chip">línea válida</span>
       <span class="chip mal">malformada</span>
@@ -268,9 +289,7 @@ def construir_html(log):
   <p class="nota">Los dos paneles salen del mismo fichero y del mismo código: el log es
   <code>{nombre}</code> tal cual y el informe es lo que imprime
   <code>python analizador_logs.py {nombre}</code>. Las {malformadas} líneas malformadas
-  son las del generador que no casan con el patrón Common Log; la ráfaga de
-  <code>198.51.100.7</code> (30 peticiones cada 1,7 s) queda justo por debajo del umbral
-  estricto y solo aparece con <code>--umbral 25 --ventana 45</code>.</p>
+  son las del generador que no casan con el patrón Common Log.{nota_ips}</p>
 </div>
 """
 
