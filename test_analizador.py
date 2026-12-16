@@ -60,6 +60,24 @@ class TestParseo(unittest.TestCase):
         self.assertEqual(len(validas), 1)
         self.assertEqual(validas[0], MALFORMADAS[-1])
 
+    def test_la_linea_valida_del_generador_se_parsea(self):
+        # MALFORMADAS[-1] es la única bien formada de la lista: la forma de la
+        # malformada de los bytes negativos con el valor en positivo.
+        esperada = "192.168.1.10 - - [16/Dec/2026:11:00:08 +0000] " + '"GET /x HTTP/1.1" 200 512'
+        self.assertEqual(MALFORMADAS[-1], esperada)
+        self.assertEqual(
+            parsear_linea(esperada),
+            {
+                "ip": "192.168.1.10",
+                # La línea lleva +0000, no el +0100 del generador.
+                "fecha": datetime(2026, 12, 16, 11, 0, 8, tzinfo=timezone.utc),
+                "metodo": "GET",
+                "ruta": "/x",
+                "estado": 200,
+                "bytes": 512,
+            },
+        )
+
     def test_acepta_milisegundos_en_la_fecha(self):
         con_ms = (
             '10.0.0.5 - - [16/Dec/2026:12:00:02.123 +0100] '
@@ -103,6 +121,13 @@ class TestAnalizar(unittest.TestCase):
         self.assertEqual(dict(reporte["por_estado"]), {200: 2, 404: 1})
         self.assertEqual(reporte["top_ips"][0], ("10.0.0.5", 2))
         self.assertEqual(reporte["top_rutas"][0], ("/index.html", 3))
+
+    def test_contadores_del_log_de_ejemplo(self):
+        # 220 de tráfico + 45 + 30 de ráfagas + la única línea buena de MALFORMADAS.
+        reporte = analizar(generar_lineas(semilla=42))
+        self.assertEqual(reporte["total"], 307)
+        self.assertEqual(reporte["validas"], 296)
+        self.assertEqual(reporte["malformadas"], 11)
 
     def test_log_de_ejemplo_detecta_solo_la_rafaga_grande(self):
         reporte = analizar(generar_lineas(semilla=42))

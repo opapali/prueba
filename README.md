@@ -218,8 +218,10 @@ Los tests usan `unittest` de la librería estándar (pytest no está instalado):
 python -m unittest discover -v
 ```
 
-39 tests: parseo del Common Log (con y sin milisegundos), marcas de tiempo del
-generador, conteos y rankings, detección de ráfagas con ventana deslizante y umbral
+41 tests: parseo del Common Log (con y sin milisegundos, y la única línea bien
+formada de `MALFORMADAS` comprobada campo a campo), marcas de tiempo del
+generador, conteos y rankings (307 totales, 296 válidas y 11 malformadas en el log
+de ejemplo), detección de ráfagas con ventana deslizante y umbral
 estricto, precisión subsegundo en la ventana, umbral y ventana parametrizables, CLI
 (`--help`, ruta por defecto, opciones, valores inválidos, `--json`), el informe de
 texto y la serialización del informe a JSON.
