@@ -58,6 +58,17 @@ class TestParseo(unittest.TestCase):
         self.assertEqual(len(validas), 1)
         self.assertEqual(validas[0], MALFORMADAS[-1])
 
+    def test_acepta_milisegundos_en_la_fecha(self):
+        con_ms = (
+            '10.0.0.5 - - [16/Dec/2026:12:00:02.123 +0100] '
+            '"GET /index.html HTTP/1.1" 200 512'
+        )
+        parseada = parsear_linea(con_ms)
+        self.assertIsNotNone(parseada, "no acepta marcas con milisegundos")
+        self.assertEqual(
+            parseada["fecha"], BASE + timedelta(seconds=2, milliseconds=123)
+        )
+
     def test_linea_vacia_es_malformada(self):
         self.assertIsNone(parsear_linea(""))
 
@@ -141,6 +152,13 @@ class TestRafagas(unittest.TestCase):
         # Con la ventana corta y el umbral original no hay nada que reportar.
         self.assertEqual(detectar_rafagas(por_ip, ventana=10), [])
 
+    def test_la_ventana_usa_los_subsegundos(self):
+        # 203.0.113.99 emite 45 peticiones cada 0,7 s: en una ventana de 7,5 s
+        # caben 11 (12 abarcarían 7,7 s). Si las marcas se truncaran al segundo
+        # la ventana contendría 12 y saltaría el umbral.
+        reporte = analizar(generar_lineas(semilla=42), umbral=11, ventana=7.5)
+        self.assertEqual(reporte["rafagas"], [])
+
     def test_analizar_propaga_umbral_y_ventana_al_informe(self):
         reporte = analizar(generar_lineas(semilla=42), umbral=44, ventana=45)
         self.assertEqual(reporte["umbral"], 44)
@@ -186,7 +204,8 @@ class TestCLI(unittest.TestCase):
         codigo, texto, _ = self.ejecutar(["analizador_logs.py", self.ruta])
         self.assertEqual(codigo, 0)
         self.assertIn("Ráfagas (>30 peticiones en 60 s):", texto)
-        self.assertIn("203.0.113.99     45 peticiones en 30.0 s", texto)
+        # 45 peticiones cada 0,7 s -> 44 intervalos = 30,8 s de span.
+        self.assertIn("203.0.113.99     45 peticiones en 30.8 s", texto)
 
     def test_ruta_por_defecto_ejemplo_log(self):
         codigo, texto, _ = self.ejecutar(["analizador_logs.py"], cwd=self.tmp.name)
@@ -223,6 +242,12 @@ class TestInforme(unittest.TestCase):
         self.assertIn("203.0.113.99", informe)
         self.assertIn("Líneas malformadas:  11", informe)
         self.assertIn("198.51.100.7", informe)  # top IPs, pero no como ráfaga
+
+    def test_los_extremos_de_rafaga_llevan_milisegundos(self):
+        informe = formatear(analizar(generar_lineas(semilla=42)))
+        # La ráfaga grande va de la primera a la última petición: 44 intervalos
+        # de 0,7 s desde las 12:00:00.000.
+        self.assertIn("[12:00:00.000 - 12:00:30.800]", informe)
 
 
 if __name__ == "__main__":

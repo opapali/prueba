@@ -21,7 +21,9 @@ python generar_log.py [destino]
 
 `destino` por defecto es `ejemplo.log`. Con semilla 42 genera 307 líneas: 220
 peticiones de tráfico normal entre las 09:00 y las 15:59, dos ráfagas y 12 líneas
-intercaladas (11 malformadas y 1 bien formada a propósito).
+intercaladas (11 malformadas y 1 bien formada a propósito). Las marcas de tiempo
+llevan milisegundos (`.mmm`), así que los intervalos subsegundo de las ráfagas se
+conservan en el fichero.
 
 ```
 python generar_log.py ejemplo.log
@@ -75,17 +77,17 @@ Configuración por defecto (`>30` en `60 s`): solo la ráfaga grande.
 python analizador_logs.py ejemplo.log
 [...]
 Ráfagas (>30 peticiones en 60 s):
-  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
+  203.0.113.99     45 peticiones en 30.8 s [12:00:00.000 - 12:00:30.800]
 ```
 
-Bajando el umbral a 25, la segunda ráfaga (30 peticiones en 50 s) también entra:
+Bajando el umbral a 25, la segunda ráfaga (30 peticiones cada 1.7 s) también entra:
 
 ```
 python analizador_logs.py ejemplo.log --umbral 25 --ventana 45
 [...]
 Ráfagas (>25 peticiones en 45 s):
-  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
-  198.51.100.7     28 peticiones en 45.0 s [13:30:00 - 13:30:45]
+  203.0.113.99     45 peticiones en 30.8 s [12:00:00.000 - 12:00:30.800]
+  198.51.100.7     27 peticiones en 44.2 s [13:30:00.000 - 13:30:44.200]
 ```
 
 Acortando la ventana a 7.5 s el pico por ventana cae por debajo del umbral:
@@ -130,15 +132,19 @@ Top 5 rutas:
   /css/estilo.css          25
 
 Ráfagas (>30 peticiones en 60 s):
-  203.0.113.99     45 peticiones en 30.0 s [12:00:00 - 12:00:30]
+  203.0.113.99     45 peticiones en 30.8 s [12:00:00.000 - 12:00:30.800]
 ```
 
 Una línea es válida si coincide con el patrón Common Log y su marca de tiempo se
-parsea con `%d/%b/%Y:%H:%M:%S %z`:
+parsea con `%d/%b/%Y:%H:%M:%S %z` o con `%d/%b/%Y:%H:%M:%S.%f %z` (milisegundos
+opcionales; se aceptan las dos formas):
 
 ```
-IP - - [16/Dec/2026:12:00:30 +0100] "GET /api/data HTTP/1.1" 200 312
+203.0.113.99 - - [16/Dec/2026:12:00:01.400 +0100] "GET /api/data HTTP/1.1" 200 312
 ```
+
+La ventana de ráfagas y los extremos que imprime el informe trabajan con la
+resolución completa del `datetime`: los extremos se muestran como `HH:MM:SS.mmm`.
 
 ## Tests
 
@@ -148,6 +154,7 @@ Los tests usan `unittest` de la librería estándar (pytest no está instalado):
 python -m unittest discover -v
 ```
 
-29 tests: parseo del Common Log, conteos y rankings, detección de ráfagas con
-ventana deslizante y umbral estricto, umbral y ventana parametrizables, CLI
+35 tests: parseo del Common Log (con y sin milisegundos), marcas de tiempo del
+generador, conteos y rankings, detección de ráfagas con ventana deslizante y umbral
+estricto, precisión subsegundo en la ventana, umbral y ventana parametrizables, CLI
 (`--help`, ruta por defecto, opciones, valores inválidos) e informe.

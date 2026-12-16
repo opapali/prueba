@@ -16,6 +16,8 @@ PATRON = re.compile(
     r'(?P<estado>\d{3}) (?P<bytes>\d+)$'
 )
 FORMATO_FECHA = "%d/%b/%Y:%H:%M:%S %z"
+FORMATO_FECHA_MS = "%d/%b/%Y:%H:%M:%S.%f %z"
+FORMATOS_FECHA = (FORMATO_FECHA, FORMATO_FECHA_MS)
 
 VENTANA_S = 60
 UMBRAL = 30
@@ -27,9 +29,13 @@ def parsear_linea(linea):
     match = PATRON.match(linea)
     if not match:
         return None
-    try:
-        fecha = datetime.strptime(match.group("fecha"), FORMATO_FECHA)
-    except ValueError:
+    for formato in FORMATOS_FECHA:
+        try:
+            fecha = datetime.strptime(match.group("fecha"), formato)
+            break
+        except ValueError:
+            pass
+    else:
         return None
     return {
         "ip": match.group("ip"),
@@ -96,6 +102,11 @@ def analizar(lineas, umbral=UMBRAL, ventana=VENTANA_S):
     }
 
 
+def _hora(dt):
+    """HH:MM:SS.mmm, para los extremos de una ráfaga."""
+    return f"{dt:%H:%M:%S}.{dt.microsecond // 1000:03d}"
+
+
 def formatear(reporte):
     lineas = [
         "=== Analizador de logs ===",
@@ -127,7 +138,7 @@ def formatear(reporte):
         lineas.append(
             f"  {rafaga['ip']:<16} {rafaga['peticiones']} peticiones "
             f"en {rafaga['ventana_s']:.1f} s "
-            f"[{rafaga['inicio']:%H:%M:%S} - {rafaga['fin']:%H:%M:%S}]"
+            f"[{_hora(rafaga['inicio'])} - {_hora(rafaga['fin'])}]"
         )
     return "\n".join(lineas)
 

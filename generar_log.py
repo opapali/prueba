@@ -44,8 +44,10 @@ def _linea(dt, ip, ruta=None, metodo=None, estado=None, bytes_=None):
         estado = estado[0]
     if bytes_ is None:
         bytes_ = random.randint(200, 50000)
+    hora = dt.strftime("%d/%b/%Y:%H:%M:%S")
+    marca = f"{hora}.{dt.microsecond // 1000:03d} {dt.strftime('%z')}"
     return (
-        f"{ip} - - [{dt.strftime('%d/%b/%Y:%H:%M:%S %z')}] "
+        f"{ip} - - [{marca}] "
         f'"{metodo or random.choice(METODOS)} {ruta or random.choice(RUTAS)} '
         f'HTTP/1.1" {estado} {bytes_}'
     )

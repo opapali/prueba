@@ -8,7 +8,7 @@ import re
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from generar_log import ESTADOS, _linea, _rafaga, generar_lineas
+from generar_log import ESTADOS, MALFORMADAS, _linea, _rafaga, generar_lineas
 
 FECHA = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone(timedelta(hours=1)))
 
@@ -20,11 +20,23 @@ PATRON = re.compile(
 )
 
 
+PATRON_MS = re.compile(
+    r' - - \[(?P<fecha>\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{4})\] '
+)
+
+
 def estado_de(linea):
     """Código de estado entero de una línea de log; falla si no parsea."""
     match = PATRON.match(linea)
     assert match, f"línea no válida: {linea!r}"
     return int(match.group("estado"))
+
+
+def fecha_de(linea):
+    """Marca de tiempo entre corchetes; falla si no trae milisegundos."""
+    match = PATRON_MS.search(linea)
+    assert match, f"marca de tiempo no válida: {linea!r}"
+    return match.group("fecha")
 
 
 class TestEstadoEnLinea(unittest.TestCase):
@@ -45,6 +57,32 @@ class TestEstadoEnLinea(unittest.TestCase):
                 linea = _linea(FECHA, "10.0.0.5", estado=tupla, bytes_=1)
                 self.assertEqual(estado_de(linea), tupla[0])
                 self.assertNotIn("(", linea)
+
+
+class TestMarcasDeTiempo(unittest.TestCase):
+    def test_toda_linea_generada_lleva_milisegundos(self):
+        random.seed(3)
+        # PATRON no valida la marca de tiempo, así que se filtran las muestras
+        # malformadas por origen: estas líneas las construyó _linea().
+        generadas = [l for l in generar_lineas(semilla=42) if l not in MALFORMADAS]
+        self.assertGreater(len(generadas), 200)
+        for linea in generadas:
+            self.assertRegex(linea, PATRON_MS)
+
+    def test_milisegundos_reflejan_el_datetime(self):
+        dt = FECHA.replace(microsecond=7000)
+        linea = _linea(dt, "10.0.0.5", bytes_=1)
+        self.assertEqual(fecha_de(linea), "16/Dec/2026:12:00:00.007 +0100")
+
+    def test_rafaga_conserva_el_intervalo_subsegundo(self):
+        fechas = [fecha_de(l) for l in _rafaga(FECHA, "203.0.113.99", 5, 0.7)]
+        self.assertEqual(fechas, [
+            "16/Dec/2026:12:00:00.000 +0100",
+            "16/Dec/2026:12:00:00.700 +0100",
+            "16/Dec/2026:12:00:01.400 +0100",
+            "16/Dec/2026:12:00:02.100 +0100",
+            "16/Dec/2026:12:00:02.800 +0100",
+        ])
 
 
 class TestRafaga(unittest.TestCase):
