@@ -6,6 +6,7 @@ formato Apache Common Log y analizarlo.
 ```
 generar_log.py      generador del log de ejemplo
 analizador_logs.py  analizador: estadísticas y detección de ráfagas
+generar_informe.py  página HTML con el log y el informe
 test_generar_log.py tests del generador
 test_analizador.py  tests del analizador
 ejemplo.log         log de ejemplo ya generado (307 líneas)
@@ -209,6 +210,32 @@ solo protege el `|` entre dobles y con comillas simples lo parte él. En PowerSh
 valen las comillas simples tal cual.
 
 `--json` y el informe de texto son excluyentes: un formato por ejecución.
+
+## Página HTML
+
+`generar_informe.py` monta una página de dos paneles: el log línea a línea (las
+malformadas y las que caen dentro de la ventana de una ráfaga van marcadas con
+color) y, al lado, el informe de texto con el JSON en un desplegable. No duplica
+lógica: llama a `formatear()` y a `a_json()` del analizador, así que la página y la
+terminal muestran exactamente lo mismo.
+
+```
+python generar_informe.py [log] [destino]
+```
+
+| Argumento | Por defecto | Descripción |
+|---|---|---|
+| `log` | `ejemplo.log` | Fichero de log que se pinta en el panel izquierdo. |
+| `destino` | `informe.html` | Página escrita en disco. |
+
+```
+python generar_informe.py
+informe.html escrito (59436 caracteres)
+```
+
+La salida es un fragmento autocontenido (CSS embebido, sin webfonts ni scripts) que
+se sirve desde cualquier sitio. El resumen de la cabecera y el párrafo final están
+escritos para el log de ejemplo con la semilla 42.
 
 ## Tests
 
