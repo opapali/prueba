@@ -1,4 +1,4 @@
-# Analizador de logs
+﻿# Analizador de logs
 
 Utilidades Python (stdlib only, sin dependencias) para generar un log de ejemplo en
 formato Apache Common Log y analizarlo.
@@ -13,7 +13,7 @@ test_generar_informe.py tests de la página
 ejemplo.log         log de ejemplo generado con generar_log.py (no se versiona)
 ```
 
-Requisitos: Python 3.11 o superior. No hay que instalar nada.
+Requisitos: Python 3.13 (probado; 3.11 o superior debería funcionar). No hay que instalar nada.
 
 ## Generar el log de ejemplo
 
