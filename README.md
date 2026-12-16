@@ -10,7 +10,7 @@ generar_informe.py  página HTML con el log y el informe
 test_generar_log.py tests del generador
 test_analizador.py  tests del analizador
 test_generar_informe.py tests de la página
-ejemplo.log         log de ejemplo ya generado (307 líneas)
+ejemplo.log         log de ejemplo generado con generar_log.py (no se versiona)
 ```
 
 Requisitos: Python 3.11 o superior. No hay que instalar nada.
